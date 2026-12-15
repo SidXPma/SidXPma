@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="Sidhant Panda, AI Security Engineer">
+  <metadata id="build-notes">ops note: synt{fit5_p4a_u1q3_f3pe3gf_g00}</metadata>
+  <style>
+    .m{font-family:'JetBrains Mono','Fira Code','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace}
+    .dim{fill:#6e6e6e;font-size:15px}
+    .name{fill:#fff;font-size:64px;font-weight:800;letter-spacing:2px}
+    .role{fill:#fff;font-size:18px;letter-spacing:6px}
+    .st{fill:#bdbdbd;font-size:14px;opacity:0;animation:in .4s forwards}
+    .s1{animation-delay:.5s}.s2{animation-delay:1s}.s3{animation-delay:1.5s}
+    @keyframes in{to{opacity:1}}
+    .cur{fill:#fff;animation:blink 1s steps(1) infinite}
+    @keyframes blink{50%{opacity:0}}
+    .ring{fill:none;stroke:#fff;stroke-opacity:.18}
+    .arm{transform-origin:960px 180px;animation:spin 6s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .dot{fill:#fff;opacity:0;animation:ping 6s infinite}
+    .d1{animation-delay:.9s}.d2{animation-delay:2.8s}.d3{animation-delay:4.4s}
+    @keyframes ping{0%{opacity:0}3%{opacity:1}35%{opacity:0}100%{opacity:0}}
+  </style>
+
+  <rect width="1200" height="360" fill="#000"/>
+  <rect x=".5" y=".5" width="1199" height="359" fill="none" stroke="#2a2a2a"/>
+
+  <g class="m">
+    <text class="dim" x="72" y="80">~/sidhant $ whoami</text>
+    <text class="name" x="68" y="160">SIDHANT PANDA</text>
+    <rect x="72" y="182" width="56" height="2" fill="#fff"/>
+    <text class="role" x="72" y="220">AI SECURITY ENGINEER · 5+ YRS</text>
+
+    <text class="st s1" x="72" y="270">red-teaming llms and agents</text>
+    <text class="st s2" x="72" y="292">hardening rag against prompt injection</text>
+    <text class="st s3" x="72" y="314">securing the ml supply chain</text>
+    <rect class="cur" x="72" y="324" width="9" height="16"/>
+  </g>
+
+  <circle class="ring" cx="960" cy="180" r="120"/>
+  <circle class="ring" cx="960" cy="180" r="80"/>
+  <circle class="ring" cx="960" cy="180" r="40"/>
+  <line x1="840" y1="180" x2="1080" y2="180" stroke="#fff" stroke-opacity=".08"/>
+  <line x1="960" y1="60" x2="960" y2="300" stroke="#fff" stroke-opacity=".08"/>
+  <g class="arm"><line x1="960" y1="180" x2="1080" y2="180" stroke="#fff" stroke-width="1.5"/></g>
+  <circle class="dot d1" cx="1032" cy="132" r="3.5"/>
+  <circle class="dot d2" cx="905" cy="236" r="3.5"/>
+  <circle class="dot d3" cx="1010" cy="250" r="3.5"/>
+  <circle cx="960" cy="180" r="3" fill="#fff"/>
+</svg>

@@ -1,0 +1,126 @@
+name: CTF flag checker
+
+# Players open an issue whose title is:   proof: <sha256 of "their-username:flag{...}">
+# The proof is tied to their username, so copying someone else's proof never works,
+# and the real flags never appear in public issues.
+# The real flags live only in the repo secret CTF_FLAGS (one flag per line, level 1 to 3).
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: ctf-hall-of-fame
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: startsWith(github.event.issue.title, 'proof') || startsWith(github.event.issue.title, 'flag') || contains(github.event.issue.body, 'flag{')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/github-script@v7
+        env:
+          CTF_FLAGS: ${{ secrets.CTF_FLAGS }}
+        with:
+          script: |
+            const crypto = require('crypto');
+            const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+            const NAMES = { 1: 'level 01', 2: 'level 02', 3: 'level 03' };
+            const { owner, repo } = context.repo;
+            const issue = context.payload.issue;
+            const user = issue.user.login;
+            const say = body => github.rest.issues.createComment({ owner, repo, issue_number: issue.number, body });
+            const close = () => github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed', state_reason: 'completed' });
+
+            const flags = (process.env.CTF_FLAGS || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            if (flags.length === 0) {
+              await say(`🛠️ The CTF isn't armed yet. Check back soon, @${user}.`);
+              return close();
+            }
+
+            const title = issue.title || '';
+            const body = issue.body || '';
+
+            // Someone pasted a raw flag: redact it and explain, no credit.
+            if (/flag\{[^}]*\}/i.test(title + body)) {
+              const scrub = s => s.replace(/flag\{[^}]*\}/gi, 'flag{REDACTED}');
+              await github.rest.issues.update({ owner, repo, issue_number: issue.number, title: scrub(title), body: scrub(body) });
+              await say([
+                `🚨 **OPSEC failure, @${user}.** Never post a raw flag in public. I've redacted it.`,
+                ``,
+                `Submit a *proof* instead, tied to your username, so nobody can copy it:`,
+                '```bash',
+                `echo -n "${user}:flag{...}" | sha256sum`,
+                '```',
+                `Then open a new issue titled \`proof: <that hash>\`.`,
+              ].join('\n'));
+              return close();
+            }
+
+            const proofs = [...new Set(((title + ' ' + body).toLowerCase().match(/\b[a-f0-9]{64}\b/g) || []))];
+            const hits = [];
+            flags.forEach((f, i) => {
+              if (proofs.includes(sha(`${user}:${f}`))) hits.push(i + 1);
+            });
+
+            if (proofs.length === 0) {
+              await say(`👀 No proof found. Title your issue \`proof: <sha256 of "${user}:flag{...}">\`.`);
+              return close();
+            }
+            if (hits.length === 0) {
+              await say(`❌ **Access denied.** That proof doesn't match any flag for @${user}. Check you hashed \`${user}:flag{...}\` exactly, with \`echo -n\` (no newline).`);
+              return close();
+            }
+
+            // Ledger of solves
+            const LEDGER = 'ctf/solves.json';
+            let ledger = {}, ledgerSha;
+            try {
+              const { data } = await github.rest.repos.getContent({ owner, repo, path: LEDGER });
+              ledger = JSON.parse(Buffer.from(data.content, 'base64').toString('utf8'));
+              ledgerSha = data.sha;
+            } catch (e) { if (e.status !== 404) throw e; }
+
+            const entry = ledger[user] || { levels: [], first: new Date().toISOString().slice(0, 10) };
+            const newly = hits.filter(n => !entry.levels.includes(n));
+            entry.levels = [...new Set([...entry.levels, ...hits])].sort();
+            ledger[user] = entry;
+            const total = entry.levels.length;
+            const names = hits.map(n => NAMES[n]).join(', ');
+
+            if (newly.length) {
+              await github.rest.repos.createOrUpdateFileContents({
+                owner, repo, path: LEDGER, sha: ledgerSha,
+                message: `ctf: ${user} captured level ${newly.join(', ')}`,
+                content: Buffer.from(JSON.stringify(ledger, null, 2) + '\n').toString('base64'),
+              });
+
+              const { data: rd } = await github.rest.repos.getContent({ owner, repo, path: 'README.md' });
+              const readme = Buffer.from(rd.content, 'base64').toString('utf8');
+              const rows = Object.entries(ledger)
+                .sort((a, b) => b[1].levels.length - a[1].levels.length || a[1].first.localeCompare(b[1].first))
+                .slice(0, 15)
+                .map(([u, e], i) => {
+                  const rank = String(i + 1).padStart(2, '0');
+                  const marks = [1, 2, 3].map(n => (e.levels.includes(n) ? '■' : '□')).join(' ');
+                  return `| ${rank} | [@${u}](https://github.com/${u}) | ${marks} | ${e.first} |`;
+                });
+              const table = ['| | hacker | flags | since |', '|:-:|---|:-:|:-:|', ...rows].join('\n');
+              const updated = readme.replace(/<!-- HOF:START -->[\s\S]*?<!-- HOF:END -->/, `<!-- HOF:START -->\n${table}\n<!-- HOF:END -->`);
+              if (updated !== readme) {
+                await github.rest.repos.createOrUpdateFileContents({
+                  owner, repo, path: 'README.md', sha: rd.sha,
+                  message: `ctf: hall of fame += ${user}`,
+                  content: Buffer.from(updated).toString('base64'),
+                });
+              }
+              await say(`✅ **Access granted.** Nice work, @${user}! Captured: ${names}.\n\nYou hold **${total}/3** flags${total === 3 ? '. 🏆 **FULL PWN.** Respect.' : '. More are hiding.'}\nYou're on the Hall of Fame now.`);
+            } else {
+              await say(`✅ Correct, but you already had ${names}. You hold **${total}/3**.`);
+            }
+            return close();
